@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}运单扫描维护 · 对账{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">运</span>
+    <div>
+      <h1>运单扫描维护</h1>
+      <p class="sub">SQLite WAL 长读事务占用演示 · 值班维护</p>
+    </div>
+  </div>
+  <div class="clock" id="clock">—</div>
+</header>
+
+<main class="layout">
+  <section class="panel state-panel" id="state-panel">
+    <div class="panel-head">
+      <h2>数据库 / WAL 状态</h2>
+      <button class="btn btn-ghost" id="btn-refresh-state" type="button">刷新</button>
+    </div>
+    <div class="metrics" id="state-metrics">
+      <div class="metric">
+        <span class="metric-label">journal_mode</span>
+        <span class="metric-value" id="m-journal">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">WAL 文件</span>
+        <span class="metric-value" id="m-wal">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">主库文件</span>
+        <span class="metric-value" id="m-db">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">扫描记录</span>
+        <span class="metric-value" id="m-scans">—</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">占用 WAL 的报表</span>
+        <span class="metric-value" id="m-pinned">—</span>
+      </div>
+    </div>
+    <div class="checkpoint-box">
+      <div class="checkpoint-head">
+        <div>
+          <h3>截断尝试 <code>PRAGMA wal_checkpoint(TRUNCATE)</code></h3>
+          <p class="hint">SQLite 返回 <code>(busy, log, checkpointed)</code>；busy=1 表示有读事务占用了 WAL，无法截断。</p>
+        </div>
+        <button class="btn" id="btn-checkpoint" type="button">立即尝试截断</button>
+      </div>
+      <div id="checkpoint-result" class="checkpoint-result empty">尚未尝试</div>
+    </div>
+  </section>
+
+  <section class="panel reports-panel">
+    <div class="panel-head">
+      <h2>打开的对账报表</h2>
+      <span class="badge" id="report-count">0</span>
+    </div>
+    <form class="report-form" id="report-form">
+      <label>
+        行序
+        <select name="order" id="report-order">
+          {% for value, label in order_labels.items() %}
+          <option value="{{ value }}" {% if loop.first %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        每页行数
+        <input type="number" name="page_size" id="report-page-size" min="1" max="50" value="{{ default_page_size }}">
+      </label>
+      <button class="btn btn-primary" type="submit">打开报表（建立读事务）</button>
+    </form>
+    <div id="reports-list" class="reports-list"></div>
+  </section>
+
+  <section class="panel add-panel">
+    <div class="panel-head">
+      <h2>补录扫描记录</h2>
+      <span class="hint">使用独立写连接，不改变已打开报表的快照</span>
+    </div>
+    <form class="scan-form" id="add-form" data-mode="add">
+      <label>运单号<input name="waybill_no" list="waybill-list" required maxlength="32" placeholder="如 YD20261129007"></label>
+      <datalist id="waybill-list">
+        {% for w in waybills %}<option value="{{ w }}">{% endfor %}
+      </datalist>
+      <label>扫描类型
+        <select name="scan_type" required>
+          {% for t in scan_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>扫描地点<input name="location" required maxlength="80" placeholder="如 上海虹桥分拨中心"></label>
+      <label>扫描时间<input name="scanned_at" required placeholder="2026-11-29 18:00:00"></label>
+      <label>备注<input name="note" maxlength="200" placeholder="选填"></label>
+      <button class="btn btn-primary" type="submit">提交补录</button>
+    </form>
+    <div class="form-feedback" id="add-feedback"></div>
+  </section>
+
+  <section class="panel edits-panel">
+    <div class="panel-head">
+      <h2>最近扫描记录 / 更正</h2>
+      <span class="hint">点选一行载入更正表单</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="recent-table">
+        <thead>
+          <tr><th>#</th><th>运单号</th><th>类型</th><th>地点</th><th>扫描时间</th><th>版本</th></tr>
+        </thead>
+        <tbody>
+          {% for row in recent_scans %}
+          <tr class="pick-row" data-scan='{{ row|tojson }}'>
+            <td>{{ row.id }}</td>
+            <td class="mono">{{ row.waybill_no }}</td>
+            <td><span class="tag tag-{{ row.scan_type }}">{{ row.scan_type }}</span></td>
+            <td>{{ row.location }}</td>
+            <td class="mono">{{ row.scanned_at }}</td>
+            <td>{% if row.revision > 1 %}<span class="rev">v{{ row.revision }}</span>{% else %}v1{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form class="scan-form correct-form" id="correct-form" data-mode="correct" hidden>
+      <div class="correct-head">
+        <strong>更正扫描 #<span id="correct-id">—</span></strong>
+        <button type="button" class="btn btn-ghost" id="btn-cancel-correct">取消</button>
+      </div>
+      <input type="hidden" name="scan_id" id="correct-scan-id">
+      <label>运单号<input name="waybill_no" required maxlength="32"></label>
+      <label>扫描类型
+        <select name="scan_type" required>
+          {% for t in scan_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>扫描地点<input name="location" required maxlength="80"></label>
+      <label>扫描时间<input name="scanned_at" required></label>
+      <label>备注<input name="note" maxlength="200"></label>
+      <button class="btn btn-primary" type="submit">提交更正</button>
+    </form>
+    <div class="form-feedback" id="correct-feedback"></div>
+  </section>
+
+  <section class="panel audit-panel">
+    <div class="panel-head"><h2>最近审计</h2></div>
+    <ul class="audit-list" id="audit-list">
+      {% for a in audit %}
+      <li>
+        <span class="dot dot-{{ a.action }}"></span>
+        <span class="mono">#{{ a.scan_id }}</span>
+        <span>{{ '补录' if a.action == 'insert' else '更正' }}</span>
+        <span class="muted">{{ a.waybill_no or '—' }} {{ a.scan_type or '' }}</span>
+        <time class="muted">{{ a.created_at }}</time>
+      </li>
+      {% else %}
+      <li class="muted">暂无审计记录</li>
+      {% endfor %}
+    </ul>
+  </section>
+</main>
+
+<div class="toast-stack" id="toast-stack"></div>
+{% endblock %}

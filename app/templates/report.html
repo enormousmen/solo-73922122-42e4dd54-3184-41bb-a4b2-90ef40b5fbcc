@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}报表 {{ report.token }} · 运单扫描维护{% endblock %}
+{% block body_class %}report-body{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand">
+    <a class="back" href="{{ url_for('waybill.dashboard') }}">← 维护页</a>
+    <div>
+      <h1>对账报表快照</h1>
+      <p class="sub">打开于 {{ report.created_at }} · {{ report.order_label }} · 每页 {{ report.page_size }} 行</p>
+    </div>
+  </div>
+  <div class="report-actions">
+    <button class="btn" id="btn-release" type="button">解除报表对 WAL 的占用</button>
+    <button class="btn btn-ghost" id="btn-close-report" type="button">关闭报表</button>
+  </div>
+</header>
+
+<main class="report-main" id="report-root"
+      data-token="{{ report.token }}"
+      data-page-size="{{ report.page_size }}">
+  <section class="panel report-status" id="report-status">
+    <div class="status-line">
+      <span class="pill" id="pin-pill">—</span>
+      <span class="pill pill-soft" id="snapshot-pill">快照时间 {{ report.created_at }}</span>
+      <span class="pill pill-soft" id="wal-pill">WAL —</span>
+      <span class="pill pill-soft" id="page-pill">第 — / — 页</span>
+    </div>
+    <p class="status-text" id="status-text"></p>
+    <div class="release-options">
+      <label class="inline-check">
+        <input type="checkbox" id="simulate-failure"> 模拟解除途中失败
+      </label>
+      <label class="delay-label">
+        解除延迟
+        <select id="release-delay">
+          <option value="0">无</option>
+          <option value="300">0.3s</option>
+          <option value="800">0.8s</option>
+          <option value="1500">1.5s</option>
+        </select>
+      </label>
+    </div>
+    <div class="checkpoint-result empty" id="release-result">尚未尝试解除</div>
+  </section>
+
+  <section class="panel report-table-panel">
+    <div class="panel-head">
+      <h2>扫描记录</h2>
+      <span class="hint">行序与内容以打开报表时为准，翻页不重新查询</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="report-table">
+        <thead>
+          <tr>
+            <th>#</th><th>运单号</th><th>类型</th><th>地点</th>
+            <th>扫描时间</th><th>备注</th><th>版本</th>
+          </tr>
+        </thead>
+        <tbody id="report-rows"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button class="btn" id="btn-prev" type="button">← 上一页</button>
+      <span class="pager-info" id="pager-info">—</span>
+      <button class="btn btn-primary" id="btn-next" type="button">下一页 →</button>
+    </div>
+  </section>
+
+  <section class="panel report-events">
+    <div class="panel-head"><h2>报表事件</h2></div>
+    <ol class="event-list" id="event-list"></ol>
+  </section>
+</main>
+
+<div class="toast-stack" id="toast-stack"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.REPORT_BOOT = {
+    token: {{ report.token|tojson }},
+    summary: {{ report|tojson }},
+    page: {{ page|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='report.js') }}"></script>
+{% endblock %}

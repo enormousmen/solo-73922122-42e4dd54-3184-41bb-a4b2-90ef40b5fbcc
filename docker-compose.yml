@@ -1,0 +1,33 @@
+services:
+  waybill:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: waybill-scan-maint:local
+    container_name: waybill-scan-maint
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      WAYBILL_DB_PATH: /app/data/waybills.db
+      REPORT_TTL_SECONDS: "${REPORT_TTL_SECONDS:-1800}"
+      MAX_OPEN_REPORTS: "${MAX_OPEN_REPORTS:-8}"
+      DEFAULT_PAGE_SIZE: "${DEFAULT_PAGE_SIZE:-5}"
+      SWEEP_INTERVAL_SECONDS: "${SWEEP_INTERVAL_SECONDS:-5}"
+      SEED_DEMO_DATA: "${SEED_DEMO_DATA:-true}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - waybill-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  waybill-data:
