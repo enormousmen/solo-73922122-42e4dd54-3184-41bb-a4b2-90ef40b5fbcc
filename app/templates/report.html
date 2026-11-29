@@ -22,6 +22,7 @@
   <section class="panel report-status" id="report-status">
     <div class="status-line">
       <span class="pill" id="pin-pill">—</span>
+      <span class="pill pill-soft" id="version-pill">数据版本 v{{ report.data_version }} · 读连接 #{{ report.slot_id }}</span>
       <span class="pill pill-soft" id="snapshot-pill">快照时间 {{ report.created_at }}</span>
       <span class="pill pill-soft" id="wal-pill">WAL —</span>
       <span class="pill pill-soft" id="page-pill">第 — / — 页</span>

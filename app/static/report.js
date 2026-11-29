@@ -51,6 +51,14 @@
 
     $("#snapshot-pill").textContent = "快照时间 " + s.created_at;
 
+    const versionPill = $("#version-pill");
+    if (versionPill) {
+      const slotText = s.slot_id == null ? "已退出" : "#" + s.slot_id;
+      versionPill.textContent =
+        "数据版本 v" + s.data_version + " · 读连接 " + slotText +
+        (s.wal_pinned && s.connection_shared ? "（与 " + s.slot_reports + " 份同版报表共享）" : "");
+    }
+
     $("#page-pill").textContent =
       "第 " + state.page.page + " / " + state.page.page_count + " 页";
 
@@ -59,7 +67,10 @@
       statusText.textContent = "解除正在进行…";
     } else if (pinned) {
       statusText.textContent =
-        "本报表的读事务仍在 WAL 上保持快照，PRAGMA wal_checkpoint(TRUNCATE) 会返回 busy=1。解除后翻页仍按打开时的快照与行序。";
+        "本报表的读事务仍在 WAL 上保持快照，PRAGMA wal_checkpoint(TRUNCATE) 会返回 busy=1。" +
+        (s.connection_shared
+          ? "该读事务与 " + s.slot_reports + " 份同版本（v" + s.data_version + "）报表共享；解除只让本报表退出，最后一份退出时连接才关闭。"
+          : "该读事务当前仅由本报表使用。解除后翻页仍按打开时的快照与行序。");
     } else if (s.status === "released") {
       statusText.textContent =
         "占用已解除，WAL 可截断；当前报表继续使用打开时记录的快照，不重新查询数据库。";

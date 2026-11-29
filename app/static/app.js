@@ -119,6 +119,9 @@
     setMetric("m-scans", state.scan_count);
     const pinned = state.pinned_reports || [];
     setMetric("m-pinned", pinned.length + " 份", pinned.length ? "danger" : "ok");
+    const used = state.reader_connections_used || 0;
+    const max = state.reader_connections_max || 0;
+    setMetric("m-readers", used + " / " + max + " 条", used >= max ? "danger" : used ? "warn" : "ok");
     renderCheckpointBox($("#checkpoint-result"), state.last_checkpoint, null);
     renderReports(state.reports || []);
   }
@@ -141,6 +144,12 @@
             : r.status === "released"
             ? '<span class="pill pill-released">已解除</span>'
             : '<span class="pill pill-closed">已关闭</span>';
+        const sharePill =
+          r.wal_pinned && r.connection_shared
+            ? '<span class="pill pill-shared">共享连接 #' + r.slot_id + " · v" + r.data_version + " · " + r.slot_reports + " 份</span>"
+            : r.wal_pinned
+            ? '<span class="pill pill-shared">独占连接 #' + r.slot_id + " · v" + r.data_version + "</span>"
+            : '<span class="pill pill-closed">快照 v' + r.data_version + "</span>";
         const actions = [];
         if (r.wal_pinned) {
           actions.push(
@@ -157,7 +166,7 @@
         }
         return (
           '<div class="report-card ' + cls + '">' +
-          '<div><div class="title">' + pill +
+          '<div><div class="title">' + pill + sharePill +
           ' <span class="mono">' + escapeHtml(r.token) + "</span>" +
           ' <span class="muted">' + escapeHtml(r.order_label) + " · 每页 " + r.page_size + " 行</span></div>" +
           '<div class="meta">快照 ' + escapeHtml(r.created_at) + " · 第 " + r.page + "/" + r.page_count +

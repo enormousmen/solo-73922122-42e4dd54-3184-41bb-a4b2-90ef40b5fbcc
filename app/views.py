@@ -137,6 +137,7 @@ def _state_payload() -> dict:
     registry = _registry()
     stats = store.stats()
     reports = registry.list_reports()
+    reader_pool = registry.reader_usage()
     return {
         "journal_mode": store.journal_mode(),
         "wal_bytes": store.current_wal_size(),
@@ -144,6 +145,9 @@ def _state_payload() -> dict:
         "scan_count": stats["scans"],
         "stats": stats,
         "pinned_reports": [r["token"] for r in reports if r["wal_pinned"]],
+        "reader_pool": reader_pool,
+        "reader_connections_used": reader_pool["used_connections"],
+        "reader_connections_max": reader_pool["max_connections"],
         "reports": reports,
         "last_checkpoint": _checkpoint_payload(store.last_checkpoint),
         "server_time": utc_now_str(),
@@ -270,6 +274,7 @@ def api_create_report():
                 "token": report.token,
                 "report": report.summary(),
                 "page": page,
+                "reader_pool": _registry().reader_usage(),
                 "url": url_for("waybill.report_page", token=report.token),
                 "wal_bytes": _store().current_wal_size(),
             }

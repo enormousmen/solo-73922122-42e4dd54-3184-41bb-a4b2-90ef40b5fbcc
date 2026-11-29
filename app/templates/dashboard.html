@@ -39,6 +39,10 @@
         <span class="metric-label">占用 WAL 的报表</span>
         <span class="metric-value" id="m-pinned">—</span>
       </div>
+      <div class="metric">
+        <span class="metric-label">报表读连接（实际占用 / 上限）</span>
+        <span class="metric-value" id="m-readers">—</span>
+      </div>
     </div>
     <div class="checkpoint-box">
       <div class="checkpoint-head">
@@ -57,6 +61,9 @@
       <h2>打开的对账报表</h2>
       <span class="badge" id="report-count">0</span>
     </div>
+    <p class="hint" style="margin-bottom:10px">
+      读连接最多两条：同一数据版本（两次写入之间）打开的报表共用一条读事务；两条连接均被其他版本占用时，新版本开表会被拒绝，同版本仍可继续接入。
+    </p>
     <form class="report-form" id="report-form">
       <label>
         行序

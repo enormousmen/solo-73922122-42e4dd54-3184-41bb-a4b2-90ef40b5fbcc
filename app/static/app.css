@@ -204,6 +204,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .pill-pinned { border-color: #6a4b1e; color: #f2c98a; background: #1e1810; }
 .pill-released { border-color: #23553a; color: #9fe0b8; background: #101d16; }
 .pill-closed { border-color: #3a3a3a; color: #9a9a9a; }
+.pill-shared { border-color: #2b4460; color: #9ec5f0; background: #12202e; }
 .pill-soft { background: transparent; }
 .badge { font-family: var(--mono); background: #0b1219; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 12px; }
 

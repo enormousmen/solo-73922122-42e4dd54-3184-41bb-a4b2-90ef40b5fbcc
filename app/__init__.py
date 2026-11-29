@@ -39,6 +39,7 @@ def create_app(config: dict | None = None) -> Flask:
         DB_PATH=os.environ.get("WAYBILL_DB_PATH", DEFAULT_DB_PATH),
         REPORT_TTL_SECONDS=_env_int("REPORT_TTL_SECONDS", 1800),
         MAX_OPEN_REPORTS=_env_int("MAX_OPEN_REPORTS", 8),
+        MAX_READER_CONNECTIONS=_env_int("MAX_READER_CONNECTIONS", 2),
         DEFAULT_PAGE_SIZE=_env_int("DEFAULT_PAGE_SIZE", 5),
         MAX_PAGE_SIZE=50,
         SEED_DEMO_DATA=_env_flag("SEED_DEMO_DATA", True),
@@ -54,6 +55,7 @@ def create_app(config: dict | None = None) -> Flask:
         ttl_seconds=app.config["REPORT_TTL_SECONDS"],
         max_open=app.config["MAX_OPEN_REPORTS"],
         max_page_size=app.config["MAX_PAGE_SIZE"],
+        max_reader_connections=app.config["MAX_READER_CONNECTIONS"],
     )
     registry.start_sweeper(app.config["SWEEP_INTERVAL_SECONDS"])
     app.extensions["waybill_store"] = store

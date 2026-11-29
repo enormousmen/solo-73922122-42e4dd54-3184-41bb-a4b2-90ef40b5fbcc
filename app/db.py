@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS scan_audit (
     created_at  TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_scan_audit_scan ON scan_audit(scan_id, id);
+
+-- Single-row metadata.  ``data_version`` is bumped inside the same write
+-- transaction as every committed insert/correction.  Because this service is
+-- the only process that writes the database, two reports opened without a
+-- commit in between observe the same data_version and therefore the same
+-- database snapshot; they can share one read connection/transaction.
+CREATE TABLE IF NOT EXISTS app_meta (
+    key          TEXT PRIMARY KEY,
+    value        INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO app_meta (key, value) VALUES ('data_version', 0);
 """
 
 SCAN_COLUMNS = (
@@ -178,6 +189,20 @@ class Store:
             self._keeper.execute("SELECT 1").fetchone()
         return True
 
+    def data_version(self) -> int:
+        """Return the current committed data version.
+
+        Called from a report's own read connection (inside its long read
+        transaction) as well as from the keeper, so it deliberately does not
+        take ``_write_lock``: WAL readers never block the single writer, and
+        the write lock must not be held while a report pages through a table.
+        """
+
+        row = self._keeper.execute(
+            "SELECT value FROM app_meta WHERE key = 'data_version'"
+        ).fetchone()
+        return int(row[0]) if row is not None else 0
+
     def journal_mode(self) -> str:
         with self._write_lock:
             return str(self._keeper.execute("PRAGMA journal_mode").fetchone()[0]).lower()
@@ -276,6 +301,9 @@ class Store:
                     """,
                     (scan_id, json.dumps(dict(row), ensure_ascii=False), now),
                 )
+                self._keeper.execute(
+                    "UPDATE app_meta SET value = value + 1 WHERE key = 'data_version'"
+                )
                 self._keeper.execute("COMMIT")
             except Exception:
                 self._keeper.execute("ROLLBACK")
@@ -319,6 +347,9 @@ class Store:
                     """,
                     (scan_id, json.dumps(before, ensure_ascii=False),
                      json.dumps(after, ensure_ascii=False), now),
+                )
+                self._keeper.execute(
+                    "UPDATE app_meta SET value = value + 1 WHERE key = 'data_version'"
                 )
                 self._keeper.execute("COMMIT")
             except Exception:
